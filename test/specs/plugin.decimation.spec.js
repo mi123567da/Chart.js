@@ -239,6 +239,30 @@ describe('Plugin.decimation', function() {
       };
     }
 
+    it.each([
+      {start: 0, length: 63},
+      {start: 5, length: 71}
+    ])('should retain a peak at the penultimate point of a range starting at $start', function({start, length}) {
+      const end = start + 62;
+      const data = Array.from({length}, (_, x) => ({x, y: x === end - 1 ? 100 : 0}));
+      const config = decimatedConfig({data});
+      config.options.plugins.decimation.samples = 9;
+      if (start) {
+        // The range includes the point immediately before the lower bound.
+        config.options.scales.x.min = start + 1;
+        config.options.scales.x.max = end;
+      }
+
+      const chart = window.acquireChart(config);
+      const points = chart.data.datasets[0].data;
+      expect(points).toHaveLength(9);
+      expect(points[0]).toBe(data[start]);
+      expect(points[8]).toBe(data[end]);
+      expect(points[7]).toBe(data[end - 1]);
+      // The preceding bucket must also include the peak in its look-ahead average.
+      expect(points[6]).toBe(data[start + 52]);
+    });
+
     it('should leave a frozen dataset undecimated', function() {
       const dataset = Object.freeze({data: originalData, label: 'dataset1'});
       let chart;
